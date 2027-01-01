@@ -1,6 +1,6 @@
 # TurnCheck
 
-**Early release, v0.2.0 (experimental).** A dependency-free Python tool for preparing matched audio fixtures and evaluating interruption behavior in voice agents. Also measures sustained silence on isolated, time-aligned output recordings. Not a speech detection model or live-agent adapter.
+**Early release, v0.3.0 (experimental).** A dependency-free Python tool for preparing matched audio fixtures and evaluating interruption behavior in voice agents. Also measures sustained silence on isolated, time-aligned output recordings. Not a speech detection model or live-agent adapter.
 
 ## Why
 
@@ -75,13 +75,26 @@ python -m turncheck score scratch/case-01/manifest.json events.json
 
 Default: 10 ms RMS frames, -45 dBFS silence threshold, 160 ms sustained quiet, and a 100 ms initial audible calibration. Tune and freeze these settings using a clean reference recording before comparing systems. A missing or silent initial output fails calibration; a naturally ending answer must not be inside the expected-active interval. The recording hashes and measurement parameters are included in each measured event. No inferred first-word correctness: that remains external annotation.
 
+## Probe a real local speech detector (new in v0.3)
+
+WebRTC VAD is available as an **optional** dependency; the base CLI is still dependency-free.
+
+```sh
+python -m pip install -r requirements-vad.txt
+python -m turncheck probe-vad scratch/case-01/manifest.json --mode 2 --arm-ms 500
+```
+
+Each condition uses a fresh instance of the real VAD. The probe reports the end of the first sequence of voiced frames, **not audible stop latency**. In particular, a VAD may react to both the intended speaker and the bystander; do not mistake speech activity for speaker attribution. It is possible to get a timely wearer detection and still fail the matched-control gate.
+
+[Reproduced detector experiment](docs/webrtc-vad-baseline.md): four fixtures using generated speech, with a documented open VAD version and transparent negative results. This is an integration test, not proof of real-room performance or diversity of speaker identity.
+
 ## Limitations
 
 - This CLI generates aligned files offline, not acoustic room impulse responses or live microphone playback.
 - It does not identify a person, transcribe speech, or predict agent behavior.
 - RMS measures sustained silence in isolated, aligned output; it cannot distinguish a long intentional pause, stream drop, cancellation or natural completion unless the experiment controls these. It is not VAD or speaker identification.
 - The fixture hashes guarantee file integrity only, not validity of a recorded event.
-- Stereo/resampling, acoustic calibration, repeated-trial aggregation UI and actual device validation are not in v0.2.
+- Stereo/resampling, acoustic calibration, repeated-trial aggregation UI and actual device validation are not in v0.3.
 - Test result counts come from unit tests, not clinical or commercial performance.
 
 ## Community roadmap

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 — 2027-01-01
+- Added optional WebRTC VAD integration and detector-only paired-control scoring.
+- Added reproducible scenario builder and documented synthetic speech benchmark with negative results.
+- Added 8 unit/integration checks; optional dependency is pinned and exercised in CI.
+
 ## 0.2.0 — 2027-01-01
 - Added local RMS-based sustained-silence measurement from aligned isolated output WAVs.
 - Measurement records threshold, timing parameters and file hashes.

@@ -1,0 +1,2 @@
+# Optional detector-only integration, base CLI has no dependencies.
+webrtcvad-wheels==2.0.14.post1

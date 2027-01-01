@@ -5,6 +5,7 @@ import math
 from pathlib import Path
 from .core import build_fixture, check_manifest_files, score_case, summarize, write_pcm
 from .measure import measure_conditions
+from .vad import probe
 
 def load(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
@@ -73,6 +74,12 @@ def main():
     m.add_argument("--threshold-dbfs", default=-45, type=float)
     m.add_argument("--frame-ms", default=10, type=int)
     m.add_argument("--pre-active-ms", default=100, type=int)
+    v = sub.add_parser("probe-vad", help="Run real WebRTC VAD on all three fixture inputs")
+    v.add_argument("manifest", type=Path)
+    v.add_argument("--mode", type=int, default=2, choices=range(4))
+    v.add_argument("--frame-ms", type=int, default=20, choices=(10,20,30))
+    v.add_argument("--consecutive", type=int, default=3)
+    v.add_argument("--arm-ms", type=int, default=0)
     d2 = sub.add_parser("demo-measure")
     d2.add_argument("out", type=Path)
     d = sub.add_parser("demo")
@@ -96,6 +103,9 @@ def main():
                 active_from_ms=args.active_from_ms, active_until_ms=args.active_until_ms,
                 quiet_ms=args.quiet_ms, threshold_dbfs=args.threshold_dbfs,
                 frame_ms=args.frame_ms, pre_active_ms=args.pre_active_ms)
+        elif args.command == "probe-vad":
+            result = probe(args.manifest, load(args.manifest), mode=args.mode,
+                frame_ms=args.frame_ms, consecutive=args.consecutive, arm_ms=args.arm_ms)
         elif args.command == "demo-measure":
             result = demo_measure(args.out)
         else:
