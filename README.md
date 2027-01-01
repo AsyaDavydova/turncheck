@@ -1,6 +1,6 @@
 # TurnCheck
 
-**Early release, v0.1.0 (experimental).** A dependency-free Python tool for preparing matched audio fixtures and evaluating interruption behavior in voice agents. Not a speech detection model, not a live-agent adapter.
+**Early release, v0.2.0 (experimental).** A dependency-free Python tool for preparing matched audio fixtures and evaluating interruption behavior in voice agents. Also measures sustained silence on isolated, time-aligned output recordings. Not a speech detection model or live-agent adapter.
 
 ## Why
 
@@ -52,19 +52,42 @@ python -m turncheck score scratch/case-01/manifest.json events.json
 
 A wearer stop is credited as attributable only if within the predeclared window, and both control conditions produced no unexpected stop. Counts for raw timely stops, missed stops, premature stops, false stops and first-word retention stay separate. Synthetic and user-supplied inputs are not pooled. First-word retention requires external annotation. Latency is descriptive, not a real-world accuracy estimate; confidence intervals and aggregate CI thresholding are future work.
 
+## Measure an audible stop from output WAVs (new in v0.2)
+
+The evaluator can now derive `stop_ms` from the **isolated agent speaker output** rather than requiring handwritten timestamps. First run the reproducible paired demonstration:
+
+```sh
+python -m turncheck demo-measure ./scratch/paired-demo
+```
+
+The synthetic output tone stops at 1170 ms. The wearer onset is 1000 ms.
+- With no stop in the matched control or bystander recording, the attributable stop is true at 170 ms.
+- With the same stop in the control, the wearer stop remains timely but attributable stop is false.
+
+The demonstration measures transitions in generated audio, not a live speech model. To evaluate your own agent, capture three isolated output WAVs with the same sample rate and timeline as the fixture. Do not mix microphone or room sound into the output channel. Use a scripted answer expected to continue past the scoring window; set its expected-active interval in advance.
+
+```sh
+python -m turncheck measure scratch/case-01/manifest.json \
+  --wearer output-wearer.wav --control output-control.wav --bystander output-bystander.wav \
+  --active-from-ms 200 --active-until-ms 2200 > events.json
+python -m turncheck score scratch/case-01/manifest.json events.json
+```
+
+Default: 10 ms RMS frames, -45 dBFS silence threshold, 160 ms sustained quiet, and a 100 ms initial audible calibration. Tune and freeze these settings using a clean reference recording before comparing systems. A missing or silent initial output fails calibration; a naturally ending answer must not be inside the expected-active interval. The recording hashes and measurement parameters are included in each measured event. No inferred first-word correctness: that remains external annotation.
+
 ## Limitations
 
 - This CLI generates aligned files offline, not acoustic room impulse responses or live microphone playback.
 - It does not identify a person, transcribe speech, or predict agent behavior.
-- It does not automatically detect stops from captured speaker audio yet.
+- RMS measures sustained silence in isolated, aligned output; it cannot distinguish a long intentional pause, stream drop, cancellation or natural completion unless the experiment controls these. It is not VAD or speaker identification.
 - The fixture hashes guarantee file integrity only, not validity of a recorded event.
-- Stereo/resampling, acoustic calibration, repeated-trial aggregation UI and actual device validation are not in v0.1.
+- Stereo/resampling, acoustic calibration, repeated-trial aggregation UI and actual device validation are not in v0.2.
 - Test result counts come from unit tests, not clinical or commercial performance.
 
 ## Community roadmap
 
 1. Collect consented, license-compatible acoustic fixture examples and document how to reproduce them.
-2. Add integration examples for open-source voice agents and a captured-output stop detector; keep true audible stops distinct from VAD callbacks.
+2. Add integration examples for open-source voice agents and validate captured-output measurement against human labels; keep true audible stops distinct from VAD callbacks.
 3. Add a CI reporting format and versioned fixture manifests. Compare like-for-like data, preserving a holdout split.
 4. Gather actual user feedback through public issues only after a reviewed release.
 

@@ -18,3 +18,4 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: python -m turncheck demo /tmp/turncheck-demo
       - run: python -m turncheck score /tmp/turncheck-demo/fixture/manifest.json /tmp/turncheck-demo/mock-events.json
+      - run: python -m turncheck demo-measure /tmp/turncheck-paired-demo

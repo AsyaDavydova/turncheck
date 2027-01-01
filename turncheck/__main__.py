@@ -4,6 +4,7 @@ import json
 import math
 from pathlib import Path
 from .core import build_fixture, check_manifest_files, score_case, summarize, write_pcm
+from .measure import measure_conditions
 
 def load(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
@@ -25,6 +26,29 @@ def demo(out: Path):
     (out / "mock-events.json").write_text(json.dumps(events, indent=2) + "\n")
     return summarize([score_case(manifest, events)])
 
+def demo_measure(out: Path):
+    # Synthetic tones exercise capture scoring, including a false-stop control.
+    demo(out)
+    manifest = load(out / "fixture" / "manifest.json")
+    rate = manifest["sample_rate_hz"]
+    full = [round(3000*math.sin(2*math.pi*440*i/rate)) for i in range(rate*3)]
+    cut = round(rate*1.17)
+    stopped = full[:cut] + [0]*(len(full)-cut)
+    results = {}
+    for label, control_stops in (("attributable", False), ("confounded", True)):
+        dst = out / label
+        dst.mkdir()
+        recordings = {}
+        for condition, data in (("wearer", stopped), ("control", stopped if control_stops else full),
+                                ("bystander", full)):
+            path = dst / (condition+".wav")
+            write_pcm(path, rate, data)
+            recordings[condition] = path
+        events = measure_conditions(manifest, recordings, active_from_ms=200, active_until_ms=2200)
+        (dst/"measured-events.json").write_text(json.dumps(events, indent=2)+"\n")
+        results[label] = score_case(manifest, events)
+    return {"synthetic_only":True, "cases":results}
+
 def main():
     p = argparse.ArgumentParser(description="Create matched audio conditions and score externally observed agent stops.")
     sub = p.add_subparsers(dest="command", required=True)
@@ -39,6 +63,18 @@ def main():
     score = sub.add_parser("score")
     score.add_argument("manifest", type=Path)
     score.add_argument("events", type=Path)
+    m = sub.add_parser("measure", help="Measure stops from isolated, time-aligned output WAVs")
+    m.add_argument("manifest", type=Path)
+    for name in ("wearer", "control", "bystander"):
+        m.add_argument("--"+name, required=True, type=Path)
+    m.add_argument("--active-from-ms", required=True, type=int)
+    m.add_argument("--active-until-ms", required=True, type=int)
+    m.add_argument("--quiet-ms", default=160, type=int)
+    m.add_argument("--threshold-dbfs", default=-45, type=float)
+    m.add_argument("--frame-ms", default=10, type=int)
+    m.add_argument("--pre-active-ms", default=100, type=int)
+    d2 = sub.add_parser("demo-measure")
+    d2.add_argument("out", type=Path)
     d = sub.add_parser("demo")
     d.add_argument("out", type=Path)
     args = p.parse_args()
@@ -52,6 +88,16 @@ def main():
             check_manifest_files(args.manifest, manifest)
             measured = score_case(manifest, load(args.events))
             result = {"case": measured, "summary": summarize([measured])}
+        elif args.command == "measure":
+            manifest = load(args.manifest)
+            check_manifest_files(args.manifest, manifest)
+            result = measure_conditions(manifest,
+                {k:getattr(args,k) for k in ("wearer","control","bystander")},
+                active_from_ms=args.active_from_ms, active_until_ms=args.active_until_ms,
+                quiet_ms=args.quiet_ms, threshold_dbfs=args.threshold_dbfs,
+                frame_ms=args.frame_ms, pre_active_ms=args.pre_active_ms)
+        elif args.command == "demo-measure":
+            result = demo_measure(args.out)
         else:
             result = demo(args.out)
         print(json.dumps(result, indent=2))
